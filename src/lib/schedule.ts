@@ -119,6 +119,19 @@ export function timeLabel(s: Schedule) {
   return format(start, s.allDay ? 'M월 d일 (EEE) 종일' : 'M월 d일 (EEE) HH:mm', { locale: ko })
 }
 
+// 메뉴바 "언제" 표기. 남은 시간과 실제 시각을 항상 함께 보여 준다(종일 일정은 날짜까지만).
+//   오늘 14:00 · 3시간 후 / 내일 14:00 / D-3 · 10/28(화) 14:00 / 마감 내일 18:00
+export function whenLabel(s: Schedule, now: Date) {
+  const rel = relativeLabel(s, now)
+  if (effectiveStatus(s, now) === 'overdue') return rel
+  const pivot = pivotOf(s, now)
+  const days = differenceInCalendarDays(pivot, now)
+  const clock = s.allDay ? '' : ' ' + format(pivot, 'HH:mm')
+  if (days >= 2) return `${rel} · ${format(pivot, 'M/d(EEE)', { locale: ko })}${clock}`
+  if (days === 1 || s.allDay) return rel + clock
+  return `오늘${clock} · ${rel}`
+}
+
 export function clockLabel(s: Schedule, day?: Date) {
   if (s.allDay) return '종일'
   if (s.kind === 'range' && s.end && day) {

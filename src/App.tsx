@@ -7,10 +7,11 @@ import { Sidebar } from './components/Sidebar'
 import { Drawer } from './components/Drawer'
 import { Dashboard } from './views/Dashboard'
 import { Applications } from './views/Applications'
+import { Docs } from './views/Docs'
 import { Alerts } from './views/Alerts'
 import { Settings } from './views/Settings'
 
-const TITLES = { dashboard: '대시보드', apps: '지원 관리', alerts: '알림 센터', settings: '설정' }
+const TITLES = { dashboard: '대시보드', apps: '지원 관리', docs: '서류', alerts: '알림 센터', settings: '설정' }
 
 export function App() {
   const ui = useUI()
@@ -40,6 +41,7 @@ export function App() {
         <div className="content">
           {ui.page === 'dashboard' && <Dashboard />}
           {ui.page === 'apps' && <Applications />}
+          {ui.page === 'docs' && <Docs />}
           {ui.page === 'alerts' && <Alerts />}
           {ui.page === 'settings' && <Settings />}
         </div>

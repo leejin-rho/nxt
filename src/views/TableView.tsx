@@ -5,7 +5,7 @@ import { addStage, updateApplication, updateStage, useDB } from '../lib/store'
 import { openDrawer, openSchedule, useUI } from '../lib/ui'
 import { useNow } from '../lib/useNow'
 import { APP_STATUS_ORDER, CATEGORY_LABEL, CATEGORY_ORDER, RESULT_ORDER, STAGE_DEFAULT_NAME } from '../lib/labels'
-import { displayTitle, effectiveStatus, nextForApplication, pivotOf, relativeLabel } from '../lib/schedule'
+import { displayTitle, effectiveStatus, nextForApplication, pivotOf, whenLabel } from '../lib/schedule'
 import { AppStatusBadge, Menu, MenuItem, ResultBadge, Seg, useMenu } from '../components/ui'
 import { NewApplicationModal } from '../components/Modals'
 
@@ -107,7 +107,7 @@ export function TableView() {
                             {displayTitle(db, next).replace(`${app.company} `, '')}
                           </div>
                           <div className="muted tabular" style={{ fontSize: 12 }}>
-                            {effectiveStatus(next, now) === 'overdue' ? <span className="badge overdue">마감 확인 필요</span> : relativeLabel(next, now)}
+                            {effectiveStatus(next, now) === 'overdue' ? <span className="badge overdue">마감 확인 필요</span> : whenLabel(next, now)}
                           </div>
                         </div>
                       </div>

@@ -7,7 +7,7 @@ export interface NotifyResult {
 }
 
 export interface NxtBridge {
-  setTray(title: string, tooltip: string): void
+  setTray(title: string, tooltip: string, alert: boolean, visible: boolean): void
   openMain(target: string): void
   hidePopover(): void
   onOpen(cb: (target: string) => void): void

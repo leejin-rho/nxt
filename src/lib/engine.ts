@@ -1,6 +1,6 @@
 import { getDB, markFired } from './store'
 import { desktop, type NotifyResult } from './desktop'
-import { displayTitle, liveSchedules, nextSchedule, overdueSchedules, relativeLabel, targetOf } from './schedule'
+import { displayTitle, liveSchedules, nextSchedule, overdueSchedules, targetOf, timeLabel, whenLabel } from './schedule'
 import { reminderLabel } from './labels'
 import { openSchedule } from './ui'
 
@@ -11,18 +11,25 @@ import { openSchedule } from './ui'
 
 const TICK = 20_000
 
-function trim(text: string, max = 16) {
+function trim(text: string, max: number) {
   return text.length > max ? text.slice(0, max - 1) + '…' : text
 }
 
+// 메뉴바 제목: `네이버 코딩테스트 · 내일 14:00`. 시각은 항상 들어간다.
+// 기한이 지난 미완료 일정은 글자 대신 아이콘 모양(alert)으로 알린다.
+// 다가오는 일정도 확인할 일정도 없으면 메뉴바에 띄우지 않는다(visible: false).
 export function trayText(now = new Date()) {
   const db = getDB()
   const next = nextSchedule(db, now)
   const overdue = overdueSchedules(db, now).filter((s) => s.required).length
-  const warn = overdue ? `⚠${overdue} ` : ''
-  if (!next) return { title: warn + 'nxt.', tooltip: '다가오는 일정이 없습니다' }
+  const alert = overdue > 0
+  const warn = alert ? `\n확인이 필요한 일정 ${overdue}건` : ''
+  const mode = db.settings.trayMode
+  if (!next) return { title: '', tooltip: '다가오는 일정이 없습니다' + warn, alert, visible: alert }
   const name = displayTitle(db, next)
-  return { title: `${warn}${trim(name)} · ${relativeLabel(next, now)}`, tooltip: name }
+  const title = `${trim(name, 30)} · ${whenLabel(next, now)}`
+  const tooltip = `${name}\n${timeLabel(next)}${warn}`
+  return { title: mode === 'icon' ? '' : title, tooltip, alert, visible: true }
 }
 
 // 데스크톱에서는 메인 프로세스가 OS 알림을 보낸다(실패 감지 + macOS 대체 경로).
@@ -59,7 +66,7 @@ function checkReminders(now: Date) {
     // 여러 개가 밀려 있으면 가장 임박한 것 하나만 보낸다
     const latest = due[due.length - 1]
     const when = latest.m === 0 ? '지금' : reminderLabel(latest.m).replace(' 전', ' 후')
-    sendNotification(displayTitle(db, s), `${when} · ${relativeLabel(s, now)}`, s.id)
+    sendNotification(displayTitle(db, s), `${when} · ${timeLabel(s)}`, s.id)
     newly.push(...due.map((r) => r.key))
   }
   markFired(newly)
@@ -72,9 +79,9 @@ export function startEngine() {
   const tick = () => {
     const now = new Date()
     checkReminders(now)
-    const { title, tooltip } = trayText(now)
-    desktop?.setTray(title, tooltip)
-    document.title = title === 'nxt.' ? 'nxt.' : `${title} — nxt.`
+    const { title, tooltip, alert, visible } = trayText(now)
+    desktop?.setTray(title, tooltip, alert, visible)
+    document.title = title ? `${title} — nxt.` : 'nxt.'
   }
   tick()
   const timer = window.setInterval(tick, TICK)

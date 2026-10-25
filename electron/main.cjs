@@ -1,7 +1,8 @@
 // nxt. 데스크톱 셸
 // - 메인 창: 닫아도 숨김 처리 → 백그라운드에서 알림 엔진이 계속 돈다.
 // - 메뉴바(macOS) / 시스템 트레이(Windows): 가장 가까운 일정을 제목으로 표시, 클릭 시 팝오버.
-// 데이터는 렌더러의 localStorage(userData 폴더)에만 저장되고 서버 통신은 없다.
+// 화면은 배포된 웹앱(APP_URL)을 감싼다. 데이터는 그 origin 의 localStorage(userData 폴더)에만
+// 저장되고, 서버로는 정적 파일만 받아 온다.
 const { app, BrowserWindow, Notification, Tray, ipcMain, nativeImage, screen, shell } = require('electron')
 const path = require('node:path')
 const zlib = require('node:zlib')
@@ -9,6 +10,10 @@ const { execFile } = require('node:child_process')
 
 const DEV_URL = 'http://localhost:5173'
 const isDev = !!process.env.NXT_DEV
+// NXT_URL 로 다른 배포 주소를 띄울 수 있다
+const APP_URL = (isDev ? DEV_URL : process.env.NXT_URL || 'https://nxt-ro.vercel.app').replace(/\/$/, '')
+const APP_ORIGIN = new URL(APP_URL).origin
+const RETRY_MS = 5000
 const isMac = process.platform === 'darwin'
 
 let mainWindow = null
@@ -18,9 +23,36 @@ let quitting = false
 
 if (!app.requestSingleInstanceLock()) app.quit()
 
+// 오프라인 등으로 못 불러오면 안내 화면을 띄우고 주기적으로 다시 시도한다
+const offlinePage =
+  'data:text/html;charset=utf-8,' +
+  encodeURIComponent(
+    '<body style="margin:0;height:100vh;display:grid;place-items:center;font:13px -apple-system,sans-serif;color:#000;background:#fff">' +
+      '<div style="text-align:center"><div style="font-size:28px;font-weight:700;letter-spacing:-0.04em">nxt.</div>' +
+      '<p style="color:#777">서버에 연결할 수 없습니다. 다시 시도하는 중…</p></div></body>',
+  )
+
 function load(win, hash = '') {
-  if (isDev) win.loadURL(DEV_URL + '/' + hash)
-  else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { hash: hash.replace('#', '') })
+  const wc = win.webContents
+  if (!wc.nxtRetry) {
+    wc.nxtRetry = true
+    wc.on('did-fail-load', (_e, code, _desc, url, isMainFrame) => {
+      // -3(ABORTED) 는 페이지 이동 중 이전 요청이 취소된 것이라 무시
+      if (!isMainFrame || code === -3 || !url.startsWith(APP_ORIGIN)) return
+      wc.loadURL(offlinePage)
+      setTimeout(() => !win.isDestroyed() && wc.loadURL(APP_URL + '/' + hash), RETRY_MS)
+    })
+  }
+  wc.loadURL(APP_URL + '/' + hash)
+}
+
+// 원격 페이지에 IPC 를 열어 두므로, 우리 앱 origin 에서 온 요청만 받는다
+function trusted(e) {
+  try {
+    return new URL(e.senderFrame.url).origin === APP_ORIGIN
+  } catch {
+    return false
+  }
 }
 
 function webPreferences() {
@@ -37,6 +69,12 @@ function externalLinks(win) {
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/.test(url)) shell.openExternal(url)
     return { action: 'deny' }
+  })
+  // 앱 밖 주소로의 이동은 창 안에서 열지 않고 브라우저로 넘긴다
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url.startsWith(APP_ORIGIN + '/')) return
+    e.preventDefault()
+    if (/^https?:/.test(url)) shell.openExternal(url)
   })
 }
 
@@ -97,7 +135,7 @@ function createPopover() {
 }
 
 function togglePopover() {
-  if (!popover) return
+  if (!popover || !tray) return
   if (popover.isVisible()) return popover.hide()
   const b = tray.getBounds()
   const { width, height } = popover.getBounds()
@@ -112,15 +150,16 @@ function togglePopover() {
   popover.focus()
 }
 
-// 외부 이미지 파일 없이 트레이 아이콘(검은 점 + 링)을 그린다. 32px @2x.
-function trayIcon() {
+// 외부 이미지 파일 없이 트레이 아이콘을 그린다. 32px @2x.
+// 평소: 점 + 링 / 확인이 필요한 일정이 있을 때(alert): 꽉 찬 원
+function trayIcon(alert = false) {
   const size = 32
   const raw = Buffer.alloc((size * 4 + 1) * size)
   for (let y = 0; y < size; y++) {
     raw[y * (size * 4 + 1)] = 0
     for (let x = 0; x < size; x++) {
       const d = Math.hypot(x - 15.5, y - 15.5)
-      const a = d <= 5 ? 255 : d > 10 && d <= 13 ? 255 : 0
+      const a = alert ? (d <= 13 ? 255 : 0) : d <= 5 ? 255 : d > 10 && d <= 13 ? 255 : 0
       const o = y * (size * 4 + 1) + 1 + x * 4
       raw[o] = raw[o + 1] = raw[o + 2] = 0
       raw[o + 3] = a
@@ -160,30 +199,45 @@ function trayIcon() {
   return img
 }
 
+const icons = {}
+const iconFor = (alert) => (icons[alert] ??= trayIcon(alert))
+
 function createTray() {
-  tray = new Tray(trayIcon())
-  tray.setToolTip('nxt.')
-  if (isMac) tray.setTitle(' nxt.')
+  tray = new Tray(iconFor(false))
   tray.on('click', togglePopover)
   tray.on('right-click', togglePopover)
 }
 
+// 다가오는 일정도, 확인할 일정도 없으면 메뉴바에서 아예 빠진다. macOS 트레이는 숨길 수 없어 없앤다.
+// 트레이는 화면이 처음 상태를 알려 줄 때 만든다(시작 직후 잠깐 떴다 사라지지 않도록).
+// visible 을 보내지 않는 예전 배포본은 항상 보인다.
 let lastTray = ''
-ipcMain.on('tray:set', (_e, title, tooltip) => {
-  if (!tray || lastTray === title + tooltip) return
-  lastTray = title + tooltip
+ipcMain.on('tray:set', (e, title, tooltip, alert, visible) => {
+  if (!trusted(e)) return
+  const key = `${title}|${tooltip}|${alert}|${visible}`
+  if (lastTray === key) return
+  lastTray = key
+  if (visible === false) {
+    popover?.hide()
+    tray?.destroy()
+    tray = null
+    return
+  }
+  if (!tray) createTray()
+  tray.setImage(iconFor(!!alert))
   // Windows 트레이는 텍스트를 표시할 수 없어 툴팁으로 대신한다
-  if (isMac) tray.setTitle(' ' + title)
-  tray.setToolTip(isMac ? tooltip : `${title}\n${tooltip}`)
+  if (isMac) tray.setTitle(title ? ' ' + title : '')
+  tray.setToolTip(isMac || !title ? tooltip : `${title}\n${tooltip}`)
 })
 
-ipcMain.on('main:open', (_e, target) => {
+ipcMain.on('main:open', (e, target) => {
+  if (!trusted(e)) return
   popover?.hide()
   showMain()
   mainWindow?.webContents.send('open', target)
 })
 
-ipcMain.on('popover:hide', () => popover?.hide())
+ipcMain.on('popover:hide', (e) => trusted(e) && popover?.hide())
 
 // ── OS 알림 ────────────────────────────────────────────────
 // macOS 알림 API 는 코드 서명된 앱에서만 동작한다. 서명 없는 개발 빌드/설치본은
@@ -223,7 +277,8 @@ function nativeNotify(title, body, target) {
   })
 }
 
-ipcMain.handle('notify', async (_e, title, body, target) => {
+ipcMain.handle('notify', async (e, title, body, target) => {
+  if (!trusted(e)) return { ok: false, via: 'none', error: '허용되지 않은 페이지' }
   if (notifyVia === 'native' && Notification.isSupported()) {
     const r = await nativeNotify(title, body, target)
     if (r.ok || !isMac) return r
@@ -235,7 +290,8 @@ ipcMain.handle('notify', async (_e, title, body, target) => {
   return { ok: false, via: 'none', error: 'OS 알림을 지원하지 않습니다' }
 })
 
-ipcMain.on('app:quit', () => {
+ipcMain.on('app:quit', (e) => {
+  if (!trusted(e)) return
   quitting = true
   app.quit()
 })
@@ -253,5 +309,4 @@ app.whenReady().then(() => {
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] })
   createMainWindow()
   createPopover()
-  createTray()
 })

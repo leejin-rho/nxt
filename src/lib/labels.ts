@@ -1,4 +1,4 @@
-import type { AppStatus, ScheduleType, StageCategory, StageResult } from '../types'
+import type { AppStatus, DocKind, ScheduleType, StageCategory, StageResult } from '../types'
 
 export const CATEGORY_LABEL: Record<StageCategory, string> = {
   DOCUMENT: '서류',
@@ -54,3 +54,12 @@ export function reminderLabel(min: number) {
   if (min < 1440) return `${min / 60}시간 전`
   return `${min / 1440}일 전`
 }
+
+export const DOC_KIND_LABEL: Record<DocKind, string> = {
+  cover: '자기소개서',
+  resume: '이력서',
+  portfolio: '포트폴리오',
+  etc: '기타',
+}
+
+export const DOC_KIND_ORDER: DocKind[] = ['cover', 'resume', 'portfolio', 'etc']

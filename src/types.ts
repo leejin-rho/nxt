@@ -53,8 +53,26 @@ export interface Schedule {
   memo: string
 }
 
+// 서류: 자기소개서 · 이력서 · 포트폴리오 등. 하나의 서류를 여러 서류 일정에 연결할 수 있다.
+export type DocKind = 'cover' | 'resume' | 'portfolio' | 'etc'
+
+export interface Doc {
+  id: string
+  title: string
+  kind: DocKind
+  body: string
+  link: string
+  scheduleIds: string[] // 연결된 일정. 삭제된 일정 id 는 읽을 때 걸러낸다.
+  createdAt: number
+  updatedAt: number
+}
+
+// 메뉴바 표시 방식. full: 제목 + 남은 시간 + 시각, icon: 아이콘만
+export type TrayMode = 'full' | 'icon'
+
 export interface Settings {
   notifications: boolean
+  trayMode: TrayMode
   reminderDefaults: Record<ScheduleType, number[]>
   template: { category: StageCategory; name: string }[]
 }
@@ -64,6 +82,7 @@ export interface DB {
   applications: Application[]
   stages: Stage[]
   schedules: Schedule[]
+  docs: Doc[]
   settings: Settings
   firedReminders: string[] // `${scheduleId}:${start}:${minutes}` 중복 알림 방지
 }

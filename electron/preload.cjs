@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('nxt', {
-  setTray: (title, tooltip) => ipcRenderer.send('tray:set', title, tooltip),
+  setTray: (title, tooltip, alert, visible) => ipcRenderer.send('tray:set', title, tooltip, alert, visible),
   openMain: (target) => ipcRenderer.send('main:open', target),
   hidePopover: () => ipcRenderer.send('popover:hide'),
   onOpen: (cb) => {

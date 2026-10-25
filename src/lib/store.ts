@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { Application, DB, Schedule, Settings, Stage, StageCategory } from '../types'
+import type { Application, DB, Doc, Schedule, Settings, Stage, StageCategory } from '../types'
 import { seed } from './seed'
 import { DEFAULT_DURATION, shiftLocal } from './schedule'
 
@@ -9,6 +9,7 @@ const KEY = 'nxt.db.v1'
 
 export const DEFAULT_SETTINGS: Settings = {
   notifications: true,
+  trayMode: 'full',
   reminderDefaults: {
     deadline: [4320, 1440, 60],
     event: [1440, 60],
@@ -24,7 +25,14 @@ export const DEFAULT_SETTINGS: Settings = {
 }
 
 function empty(): DB {
-  return { version: 1, applications: [], stages: [], schedules: [], settings: DEFAULT_SETTINGS, firedReminders: [] }
+  return { version: 1, applications: [], stages: [], schedules: [], docs: [], settings: DEFAULT_SETTINGS, firedReminders: [] }
+}
+
+// 예전 버전 데이터에 없는 필드를 채우고, 없어진 설정값('short' 메뉴바 모드)은 기본값으로 돌린다.
+function normalize(db: DB): DB {
+  const settings = { ...DEFAULT_SETTINGS, ...db.settings }
+  if (settings.trayMode !== 'icon') settings.trayMode = 'full'
+  return { ...empty(), ...db, settings }
 }
 
 function load(): DB {
@@ -35,8 +43,7 @@ function load(): DB {
       localStorage.setItem(KEY, JSON.stringify(db))
       return db
     }
-    const db = JSON.parse(raw) as DB
-    return { ...empty(), ...db, settings: { ...DEFAULT_SETTINGS, ...db.settings } }
+    return normalize(JSON.parse(raw) as DB)
   } catch {
     return empty()
   }
@@ -178,6 +185,40 @@ export function deleteSchedule(id: string) {
   commit({ ...state, schedules: state.schedules.filter((s) => s.id !== id) })
 }
 
+// ── Doc ──────────────────────────────────────────────────────────
+
+export function addDoc(input: Partial<Doc> = {}) {
+  const doc: Doc = {
+    id: uid(),
+    title: '',
+    kind: 'cover',
+    body: '',
+    link: '',
+    scheduleIds: [],
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    ...input,
+  }
+  commit({ ...state, docs: [...state.docs, doc] })
+  return doc
+}
+
+export function updateDoc(id: string, patch: Partial<Doc>) {
+  commit({ ...state, docs: state.docs.map((d) => (d.id === id ? { ...d, ...patch, updatedAt: Date.now() } : d)) })
+}
+
+export function deleteDoc(id: string) {
+  commit({ ...state, docs: state.docs.filter((d) => d.id !== id) })
+}
+
+// 서류 ↔ 일정 연결을 켜거나 끈다
+export function linkDoc(docId: string, scheduleId: string, on: boolean) {
+  const doc = state.docs.find((d) => d.id === docId)
+  if (!doc) return
+  const rest = doc.scheduleIds.filter((x) => x !== scheduleId)
+  updateDoc(docId, { scheduleIds: on ? [...rest, scheduleId] : rest })
+}
+
 // ── Settings / 기타 ─────────────────────────────────────────
 
 export function updateSettings(patch: Partial<Settings>) {
@@ -197,7 +238,7 @@ export function exportJSON() {
 export function importJSON(raw: string) {
   const db = JSON.parse(raw) as DB
   if (!Array.isArray(db.applications) || !Array.isArray(db.schedules)) throw new Error('nxt 백업 파일이 아닙니다.')
-  commit({ ...empty(), ...db, settings: { ...DEFAULT_SETTINGS, ...db.settings } })
+  commit(normalize(db))
 }
 
 export function resetAll(withSample: boolean) {

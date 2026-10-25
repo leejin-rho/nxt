@@ -9,20 +9,21 @@
     "dev": "concurrently -k -n web,app \"vite\" \"wait-on tcp:5173 && cross-env NXT_DEV=1 electron .\"",
     "web": "vite",
     "build": "tsc -b && vite build",
-    "start": "npm run build && electron .",
-    "dist": "npm run build && electron-builder",
+    "start": "electron .",
+    "dist": "electron-builder",
     "typecheck": "tsc -b"
   },
   "build": {
     "appId": "app.nxt.desktop",
     "productName": "nxt",
     "files": [
-      "dist/**",
       "electron/**"
     ],
     "mac": {
       "category": "public.app-category.productivity",
-      "target": "dmg"
+      "target": "dmg",
+      "identity": "-",
+      "hardenedRuntime": false
     },
     "win": {
       "target": "nsis"

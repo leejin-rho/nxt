@@ -3,7 +3,7 @@ import { getDB } from './store'
 
 // 화면 상태(라우트 · 드로어). 데이터와 달리 저장하지 않는다.
 
-export type Page = 'dashboard' | 'apps' | 'alerts' | 'settings'
+export type Page = 'dashboard' | 'apps' | 'docs' | 'alerts' | 'settings'
 export type AppsView = 'table' | 'calendar' | 'timeline'
 
 export type Drawer =
@@ -15,9 +15,10 @@ interface UI {
   page: Page
   view: AppsView
   drawer: Drawer
+  docId: string | null // 서류 탭에서 열려 있는 서류
 }
 
-let ui: UI = { page: 'dashboard', view: 'table', drawer: null }
+let ui: UI = { page: 'dashboard', view: 'table', drawer: null, docId: null }
 const listeners = new Set<() => void>()
 
 function set(patch: Partial<UI>) {
@@ -39,6 +40,7 @@ export const go = (page: Page) => set({ page })
 export const setView = (view: AppsView) => set({ page: 'apps', view })
 export const openDrawer = (drawer: Drawer) => set({ drawer })
 export const closeDrawer = () => set({ drawer: null })
+export const openDoc = (docId: string | null) => set({ page: 'docs', docId, drawer: null })
 
 export function openSchedule(scheduleId: string) {
   const s = getDB().schedules.find((x) => x.id === scheduleId)

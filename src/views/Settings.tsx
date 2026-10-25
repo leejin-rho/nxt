@@ -5,12 +5,14 @@ import type { ScheduleType, StageCategory } from '../types'
 import { exportJSON, importJSON, resetAll, updateSettings, useDB } from '../lib/store'
 import { CATEGORY_LABEL, CATEGORY_ORDER, REMINDER_OPTIONS, TYPE_LABEL, TYPE_ORDER, reminderLabel } from '../lib/labels'
 import { isDesktop } from '../lib/desktop'
-import { LazyInput, Mark } from '../components/ui'
+import { LazyInput, Mark, Seg } from '../components/ui'
+import { trayText } from '../lib/engine'
 
 export function Settings() {
   const db = useDB()
   const file = useRef<HTMLInputElement>(null)
   const { template, reminderDefaults } = db.settings
+  const tray = trayText()
 
   function setTemplate(next: typeof template) {
     updateSettings({ template: next })
@@ -92,6 +94,31 @@ export function Settings() {
         <button className="add-row" onClick={() => setTemplate([...template, { category: 'CUSTOM', name: '새 전형' }])}>
           <Plus size={14} /> 전형 추가
         </button>
+      </div>
+
+      <div className="section">
+        <div className="section-head">
+          <span className="h2 grow">메뉴바 표시</span>
+          <span className="muted" style={{ fontSize: 12.5 }}>
+            현재: <b className="tabular">{tray.visible ? tray.title || '(아이콘만)' : '(일정 없음 · 표시 안 함)'}</b>
+          </span>
+        </div>
+        <div className="row" style={{ padding: '10px 0', flexWrap: 'wrap' }}>
+          <Seg
+            value={db.settings.trayMode}
+            onChange={(trayMode) => updateSettings({ trayMode })}
+            options={[
+              { value: 'full', label: '일정 + 시간' },
+              { value: 'icon', label: '아이콘만' },
+            ]}
+          />
+          <span className="muted" style={{ fontSize: 12.5 }}>
+            예 <span className="faint">네이버 코딩테스트 · 내일 14:00</span> · <span className="faint">오늘 14:00 · 45분 후</span>
+          </span>
+        </div>
+        <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.7 }}>
+          확인이 필요한 일정이 있으면 아이콘이 꽉 찬 원으로 바뀝니다. 메뉴바에서 안 보이면 <b>⌘ 키를 누른 채 nxt를 끌어</b> 옮겨 보세요.
+        </div>
       </div>
 
       <div className="section">

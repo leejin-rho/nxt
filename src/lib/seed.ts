@@ -1,5 +1,5 @@
 import { addDays, format, setHours, setMinutes, startOfDay } from 'date-fns'
-import type { Application, DB, Schedule, Stage, StageCategory, StageResult } from '../types'
+import type { Application, DB, Doc, Schedule, Stage, StageCategory, StageResult } from '../types'
 
 // 첫 실행 시 화면 구성을 바로 볼 수 있도록 오늘 기준 상대 날짜로 샘플 데이터를 만든다.
 // 설정 > 데이터에서 언제든 비울 수 있다.
@@ -48,7 +48,7 @@ export function seed(db: DB): DB {
 
   function sch(a: Application | null, s: Stage | null, p: Partial<Schedule> & Pick<Schedule, 'title' | 'start'>) {
     const type = p.type ?? 'deadline'
-    schedules.push({
+    const item: Schedule = {
       id: id('sch'),
       applicationId: a?.id ?? null,
       stageId: s?.id ?? null,
@@ -61,7 +61,9 @@ export function seed(db: DB): DB {
       memo: '',
       ...p,
       type,
-    })
+    }
+    schedules.push(item)
+    return item
   }
 
   const naver = app('네이버', 'Frontend Developer')
@@ -69,7 +71,7 @@ export function seed(db: DB): DB {
   const nCode = stage(naver, 'CODING', '코딩테스트', 'progress')
   const nI1 = stage(naver, 'INTERVIEW', '1차 기술 면접')
   stage(naver, 'INTERVIEW', '2차 임원 면접')
-  sch(naver, nDoc, { title: '서류 접수', kind: 'range', start: at(-12, 10), end: at(-5, 18), status: 'done' })
+  const nDocSch = sch(naver, nDoc, { title: '서류 접수', kind: 'range', start: at(-12, 10), end: at(-5, 18), status: 'done' })
   sch(naver, nCode, { title: '사전 환경 점검', start: at(0, 18), type: 'task', required: true })
   sch(naver, nCode, { title: '코딩테스트', start: at(1, 14), end: at(1, 17), kind: 'range', type: 'event' })
   sch(naver, nI1, { title: '1차 면접 결과 발표', start: at(9, 10), type: 'result', allDay: true })
@@ -97,7 +99,7 @@ export function seed(db: DB): DB {
   stage(hyundai, 'CUSTOM', '과제 전형')
   stage(hyundai, 'INTERVIEW', '면접')
   sch(hyundai, hDoc, { title: '자기소개서 최종 검토', start: at(0, 21), type: 'task' })
-  sch(hyundai, hDoc, { title: '서류 접수', kind: 'range', start: at(-3, 10), end: at(4, 18) })
+  const hDocSch = sch(hyundai, hDoc, { title: '서류 접수', kind: 'range', start: at(-3, 10), end: at(4, 18) })
 
   const toss = app('토스', 'Frontend Developer')
   const tDoc = stage(toss, 'DOCUMENT', '서류', 'pass')
@@ -111,5 +113,27 @@ export function seed(db: DB): DB {
 
   sch(null, null, { title: '포트폴리오 정리', start: at(1, 20), type: 'task' })
 
-  return { ...db, applications, stages, schedules }
+  const doc = (title: string, kind: Doc['kind'], linked: Schedule[], body = ''): Doc => ({
+    id: id('doc'),
+    title,
+    kind,
+    body,
+    link: '',
+    scheduleIds: linked.map((s) => s.id),
+    createdAt: Date.now() + n,
+    updatedAt: Date.now(),
+  })
+  // 목록은 최근에 만든 순이라 자기소개서가 맨 위에 온다
+  const docs = [
+    doc('포트폴리오', 'portfolio', []),
+    doc('이력서 2026 하반기', 'resume', [nDocSch, hDocSch]),
+    doc(
+      '현대자동차 자기소개서',
+      'cover',
+      [hDocSch],
+      '## 1. 지원 동기 (700자)\n\n\n## 2. 직무 역량을 보여 준 경험 (1000자)\n\n- [ ] 수치로 성과 적기\n',
+    ),
+  ]
+
+  return { ...db, applications, stages, schedules, docs }
 }

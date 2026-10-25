@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, GanttChart, LayoutDashboard, Settings, Table2 } from 'lucide-react'
+import { Bell, CalendarDays, FileText, GanttChart, LayoutDashboard, Settings, Table2 } from 'lucide-react'
 import { useDB } from '../lib/store'
 import { go, openSchedule, setView, useUI } from '../lib/ui'
 import { useNow } from '../lib/useNow'
@@ -37,6 +37,10 @@ export function Sidebar() {
       {sub('table', '지원 현황', Table2)}
       {sub('calendar', '캘린더', CalendarDays)}
       {sub('timeline', '타임라인', GanttChart)}
+      <button className={`nav-item nav-sub${ui.page === 'docs' ? ' on' : ''}`} onClick={() => go('docs')}>
+        <FileText size={15} /> 서류
+        {db.docs.length > 0 && <span className="count">{db.docs.length}</span>}
+      </button>
       <div className="side-section" style={{ marginTop: 6, fontWeight: 400 }}>
         진행 중 {active}곳
       </div>

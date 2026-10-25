@@ -5,6 +5,7 @@ import { deleteSchedule, getDB, updateSchedule } from '../lib/store'
 import { DEFAULT_DURATION, effectiveStatus, shiftLocal, timeLabel } from '../lib/schedule'
 import { REMINDER_OPTIONS, TYPE_LABEL, TYPE_ORDER, reminderLabel } from '../lib/labels'
 import { Check, LazyInput, Mark, Seg, StatusBadge, Toggle } from './ui'
+import { DocLinks } from './DocLinks'
 
 // datetime-local 과 date 입력 사이 변환
 const datePart = (v: string) => v.slice(0, 10)
@@ -31,6 +32,7 @@ export function ScheduleItem({ s, now, focus, defaultOpen }: { s: Schedule; now:
           {timeLabel(s)}
           {s.required && <span className="faint"> · 필수</span>}
         </div>
+        <DocLinks s={s} />
         {open && <ScheduleEditor s={s} />}
       </div>
     </div>
