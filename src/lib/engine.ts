@@ -36,10 +36,20 @@ export function trayText(now = new Date()) {
 // 브라우저에서는 웹 Notification API 를 쓴다.
 export async function sendNotification(title: string, body: string, scheduleId?: string): Promise<NotifyResult> {
   if (desktop) return desktop.notify(title, body, scheduleId ? `schedule:${scheduleId}` : undefined)
-  if (!('Notification' in window)) return { ok: false, via: 'none', error: '이 브라우저는 알림을 지원하지 않습니다' }
+  if (!('Notification' in window)) {
+    // iOS 는 홈 화면에 추가한 앱에서만 알림 API 가 열린다
+    return { ok: false, via: 'none', error: '이 브라우저에서는 알림을 쓸 수 없어요. iPhone은 공유 › 홈 화면에 추가로 설치한 앱에서만 가능해요' }
+  }
   const perm = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
-  if (perm !== 'granted') return { ok: false, via: 'native', error: '브라우저 알림 권한이 없습니다' }
-  const n = new Notification(title, { body, tag: scheduleId })
+  if (perm !== 'granted') return { ok: false, via: 'native', error: '브라우저 권한이 없습니다' }
+  const options = { body, tag: scheduleId, data: { scheduleId } }
+  // 설치형 웹앱(특히 iOS)은 서비스 워커를 거쳐야 알림이 뜬다
+  const reg = await navigator.serviceWorker?.getRegistration()
+  if (reg) {
+    await reg.showNotification(title, options)
+    return { ok: true, via: 'native' }
+  }
+  const n = new Notification(title, options)
   n.onclick = () => {
     window.focus()
     if (scheduleId) openSchedule(scheduleId)
@@ -72,7 +82,17 @@ function checkReminders(now: Date) {
   markFired(newly)
 }
 
+// 웹/PWA: 서비스 워커를 등록하고 알림 클릭 → 일정 열기를 연결한다. 데스크톱 앱과 개발 서버에서는 쓰지 않는다.
+export function registerPwa() {
+  if (desktop || !import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type === 'open-schedule') openSchedule(e.data.id)
+  })
+}
+
 export function startEngine() {
+  registerPwa()
   if (!desktop && 'Notification' in window && Notification.permission === 'default') {
     Notification.requestPermission()
   }

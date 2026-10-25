@@ -9,7 +9,7 @@ import { displayTitle, liveSchedules, overdueSchedules, relativeLabel, targetOf,
 import { reminderLabel } from '../lib/labels'
 import { Check, Mark, Toggle } from '../components/ui'
 import { sendNotification } from '../lib/engine'
-import type { NotifyResult } from '../lib/desktop'
+import { desktop, type NotifyResult } from '../lib/desktop'
 
 const isMac = navigator.userAgent.includes('Mac')
 
@@ -51,7 +51,7 @@ export function Alerts() {
         <div className="grow">
           <div style={{ fontWeight: 600 }}>OS 알림 {db.settings.notifications ? '켜짐' : '꺼짐'}</div>
           <div className="muted" style={{ fontSize: 13 }}>
-            {result ? describe(result) : '앱 창을 닫아도 메뉴바에 상주하며 알림을 보냅니다. 테스트 알림으로 확인해 보세요.'}
+            {result ? describe(result) : !desktop ? '웹/모바일에서는 앱을 열어 둔 동안에만 알림이 와요. 테스트 알림으로 권한을 허용하세요.' : '앱 창을 닫아도 메뉴바에 상주하며 알림을 보냅니다. 테스트 알림으로 확인해 보세요.'}
           </div>
         </div>
         <button className="btn outline" onClick={test}>
