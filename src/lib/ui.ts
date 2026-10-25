@@ -16,9 +16,11 @@ interface UI {
   view: AppsView
   drawer: Drawer
   docId: string | null // 서류 탭에서 열려 있는 서류
+  nav: boolean // 모바일: 사이드바(메뉴) 화면을 보여주는 중
+  docOpen: boolean // 모바일: 서류 목록 대신 서류 본문을 보여주는 중
 }
 
-let ui: UI = { page: 'dashboard', view: 'table', drawer: null, docId: null }
+let ui: UI = { page: 'dashboard', view: 'table', drawer: null, docId: null, nav: true, docOpen: false }
 const listeners = new Set<() => void>()
 
 function set(patch: Partial<UI>) {
@@ -36,11 +38,13 @@ export function useUI() {
   )
 }
 
-export const go = (page: Page) => set({ page })
-export const setView = (view: AppsView) => set({ page: 'apps', view })
+export const go = (page: Page) => set({ page, nav: false, docOpen: false })
+export const setView = (view: AppsView) => set({ page: 'apps', view, nav: false })
+export const showNav = () => set({ nav: true })
+export const closeDoc = () => set({ docOpen: false })
 export const openDrawer = (drawer: Drawer) => set({ drawer })
 export const closeDrawer = () => set({ drawer: null })
-export const openDoc = (docId: string | null) => set({ page: 'docs', docId, drawer: null })
+export const openDoc = (docId: string | null) => set({ page: 'docs', docId, drawer: null, nav: false, docOpen: docId !== null })
 
 export function openSchedule(scheduleId: string) {
   const s = getDB().schedules.find((x) => x.id === scheduleId)

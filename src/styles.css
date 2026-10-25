@@ -626,3 +626,82 @@ input, textarea, select { outline: none; }
 .md-count { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--text-3); letter-spacing: 0; }
 .md-empty { color: var(--text-3); font-size: 14px; }
 .doc-body { overflow: hidden; font-family: var(--mono); font-size: 14px; }
+
+/* ── 모바일(반응형) ─────────────────────────
+   노션 앱처럼: 메뉴(사이드바)가 첫 화면 → 항목을 누르면 내용 → ‹ 로 메뉴 복귀.
+   서류는 목록 → 본문(제목 · 속성 · 내용) 순서로 들어간다. */
+.back-btn, .doc-back { display: none; }
+@media (hover: none) {
+  .cell-add { opacity: 1; }
+  .stage-row .tools { display: flex; }
+  .cal-plus { opacity: 1; }
+}
+@media (max-width: 768px) {
+  .shell { height: 100dvh; }
+  .sidebar, .main { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
+  /* 메뉴 ↔ 내용 전환 */
+  .shell.nav-open .main { display: none; }
+  .shell:not(.nav-open) .sidebar { display: none; }
+  .sidebar { width: 100%; border-right: none; padding: calc(14px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom)); overflow-y: auto; }
+  .logo { font-size: 28px; margin: 4px 8px 20px; }
+  .nav-item { height: 44px; font-size: 16px; padding: 0 10px; }
+  .nav-sub { padding-left: 22px; }
+  .side-section { font-size: 13px; margin-top: 22px; }
+  .side-next { margin: 24px 0 0; padding: 14px 16px; }
+  .topbar { height: auto; min-height: 46px; padding: env(safe-area-inset-top) 12px 0 8px; }
+  .back-btn { display: inline-flex; width: 40px; height: 40px; color: var(--text); }
+  .crumb { font-size: 15px; }
+
+  /* 본문 */
+  .page, .page.wide { padding: 8px 16px calc(64px + env(safe-area-inset-bottom)); }
+  .page-title { font-size: 30px; }
+  .page-sub { margin-bottom: 16px; }
+  .toolbar { flex-wrap: wrap; }
+  .tabs { overflow-x: auto; scrollbar-width: none; }
+  .tab { flex-shrink: 0; height: 40px; }
+  .btn { height: 36px; }
+  .btn.sm { height: 30px; }
+  .icon-btn { width: 34px; height: 34px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .hero { flex-wrap: wrap; padding: 14px 16px; }
+  .legend { display: none; }
+
+  /* 입력은 16px 이상이어야 iOS가 확대하지 않는다 */
+  .input, .textarea, .select, .ghost-input { font-size: 16px; min-height: 40px; }
+  .title-input { font-size: 26px; }
+
+  /* 표: 줄이고 가로 스크롤, 첫 열(회사)은 고정 */
+  .table { min-width: 680px; }
+  .table td { height: 52px; padding: 4px 8px; }
+  .table th:first-child, .table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg); box-shadow: 1px 0 0 var(--border); }
+  .table tr:hover td:first-child { background: var(--bg); }
+
+  /* 캘린더 · 타임라인 */
+  .cal-day { min-height: 72px; padding: 2px; }
+  .ev .t, .ev .tt { display: none; }
+  .cal-head { flex-wrap: wrap; }
+  .tl-left { width: 116px; }
+  .tl-row.sub { padding-left: 14px; }
+
+  /* 서류: 목록 → 본문 */
+  .docs { display: block; border-top: none; min-height: 0; }
+  .doc-list { border-right: none; padding: 0; }
+  .doc-item { padding: 12px 8px; }
+  .docs.open .doc-list { display: none; }
+  .docs:not(.open) .doc-editor { display: none; }
+  .page.doc-open .page-title, .page.doc-open .page-sub, .page.doc-open .toolbar { display: none; }
+  .doc-back { display: inline-flex; margin: 0 0 8px -6px; }
+  .doc-editor { padding: 4px 0 0; max-width: none; }
+  .md { min-height: 320px; }
+
+  /* 드로어 · 모달은 전체 화면 */
+  .drawer { width: 100vw; border-left: none; }
+  .drawer-head { height: auto; min-height: 46px; padding-top: env(safe-area-inset-top); }
+  .drawer-body { padding: 6px 16px calc(40px + env(safe-area-inset-bottom)); }
+  .prop { grid-template-columns: 84px 1fr; }
+  .modal-layer { padding: 12px; padding-top: calc(8vh + env(safe-area-inset-top)); }
+  .modal { width: 100%; max-height: 84dvh; overflow: auto; }
+  .menu { max-width: calc(100vw - 16px); }
+}

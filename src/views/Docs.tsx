@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ExternalLink, FileText, Link2, Plus, Trash2, X } from 'lucide-react'
+import { ChevronLeft, ExternalLink, FileText, Link2, Plus, Trash2, X } from 'lucide-react'
 import { format } from 'date-fns'
 import type { Doc, DocKind } from '../types'
 import { addDoc, deleteDoc, getDB, linkDoc, updateDoc, useDB } from '../lib/store'
 import { charCount, docTargets, linkedSchedules } from '../lib/docs'
 import { ctxOf, effectiveStatus, startOf, timeLabel } from '../lib/schedule'
-import { openDoc, openSchedule, useUI } from '../lib/ui'
+import { closeDoc, openDoc, openSchedule, useUI } from '../lib/ui'
 import { useNow } from '../lib/useNow'
 import { DOC_KIND_LABEL, DOC_KIND_ORDER } from '../lib/labels'
 import { LazyInput, Menu, MenuItem, Seg, StatusBadge, useMenu } from '../components/ui'
@@ -14,7 +14,7 @@ import { Markdown, plainText } from '../components/Markdown'
 // 서류 탭: 왼쪽 목록 + 오른쪽 편집. 서류는 여러 서류 전형 일정에 연결할 수 있다.
 export function Docs() {
   const db = useDB()
-  const { docId } = useUI()
+  const { docId, docOpen } = useUI()
   const [kind, setKind] = useState<DocKind | 'all'>('all')
   // 편집 중에 순서가 바뀌지 않도록 수정 시각이 아니라 만든 순서로 정렬한다
   const list = db.docs.filter((d) => kind === 'all' || d.kind === kind).sort((a, b) => b.createdAt - a.createdAt)
@@ -26,7 +26,7 @@ export function Docs() {
   }
 
   return (
-    <div className="page wide">
+    <div className={`page wide${docOpen ? ' doc-open' : ''}`}>
       <h1 className="page-title">서류</h1>
       <p className="page-sub">자기소개서 · 이력서 · 포트폴리오를 모아 두고, 서류 전형 일정에 연결하세요.</p>
       <div className="toolbar">
@@ -41,7 +41,7 @@ export function Docs() {
         </button>
       </div>
 
-      <div className="docs">
+      <div className={`docs${docOpen ? ' open' : ''}`}>
         <div className="doc-list">
           {list.length === 0 && <div className="empty">아직 서류가 없어요.</div>}
           {list.map((d) => {
@@ -76,6 +76,9 @@ function DocEditor({ doc }: { doc: Doc }) {
 
   return (
     <div className="doc-editor">
+      <button className="btn sm doc-back" onClick={closeDoc}>
+        <ChevronLeft size={14} /> 서류 목록
+      </button>
       <div className="row">
         <LazyInput className="ghost-input title-input grow" value={doc.title} placeholder="제목 없음" onCommit={(title) => updateDoc(doc.id, { title })} />
         <button

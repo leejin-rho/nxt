@@ -11,6 +11,8 @@
     "build": "tsc -b && vite build",
     "start": "electron .",
     "dist": "electron-builder",
+    "dist:intel": "electron-builder --mac --x64",
+    "dist:universal": "electron-builder --mac --universal",
     "typecheck": "tsc -b"
   },
   "build": {

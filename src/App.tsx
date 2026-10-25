@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
+import { ChevronLeft } from 'lucide-react'
 import { useDB } from './lib/store'
-import { closeDrawer, handleOpenTarget, useUI } from './lib/ui'
+import { closeDrawer, handleOpenTarget, showNav, useUI } from './lib/ui'
 import { desktop } from './lib/desktop'
 import { startEngine } from './lib/engine'
 import { Sidebar } from './components/Sidebar'
@@ -30,10 +31,13 @@ export function App() {
   }, [db])
 
   return (
-    <div className="shell">
+    <div className={`shell${ui.nav ? ' nav-open' : ''}`}>
       <Sidebar />
       <main className="main">
         <div className="topbar">
+          <button className="icon-btn back-btn" onClick={showNav} aria-label="메뉴">
+            <ChevronLeft size={20} />
+          </button>
           <span className="crumb">
             <b>{TITLES[ui.page]}</b>
           </span>
