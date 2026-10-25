@@ -1,0 +1,83 @@
+import { getDB, markFired } from './store'
+import { desktop, type NotifyResult } from './desktop'
+import { displayTitle, liveSchedules, nextSchedule, overdueSchedules, relativeLabel, targetOf } from './schedule'
+import { reminderLabel } from './labels'
+import { openSchedule } from './ui'
+
+// 알림 엔진: 메인 창에서만 돈다. 창을 닫아도 숨김 처리라 백그라운드에서 계속 동작한다.
+//  - 일정 시간을 바꾸면 key 에 start 가 들어가 있어 자동으로 재예약된다.
+//  - 완료/취소/삭제된 일정은 대상에서 빠지므로 남은 알림이 취소된다.
+//  - 앱이 꺼져 있는 동안 지난 알림은 재실행 시 가장 최근 것 하나만 보내고 나머지는 건너뛴다.
+
+const TICK = 20_000
+
+function trim(text: string, max = 16) {
+  return text.length > max ? text.slice(0, max - 1) + '…' : text
+}
+
+export function trayText(now = new Date()) {
+  const db = getDB()
+  const next = nextSchedule(db, now)
+  const overdue = overdueSchedules(db, now).filter((s) => s.required).length
+  const warn = overdue ? `⚠${overdue} ` : ''
+  if (!next) return { title: warn + 'nxt.', tooltip: '다가오는 일정이 없습니다' }
+  const name = displayTitle(db, next)
+  return { title: `${warn}${trim(name)} · ${relativeLabel(next, now)}`, tooltip: name }
+}
+
+// 데스크톱에서는 메인 프로세스가 OS 알림을 보낸다(실패 감지 + macOS 대체 경로).
+// 브라우저에서는 웹 Notification API 를 쓴다.
+export async function sendNotification(title: string, body: string, scheduleId?: string): Promise<NotifyResult> {
+  if (desktop) return desktop.notify(title, body, scheduleId ? `schedule:${scheduleId}` : undefined)
+  if (!('Notification' in window)) return { ok: false, via: 'none', error: '이 브라우저는 알림을 지원하지 않습니다' }
+  const perm = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
+  if (perm !== 'granted') return { ok: false, via: 'native', error: '브라우저 알림 권한이 없습니다' }
+  const n = new Notification(title, { body, tag: scheduleId })
+  n.onclick = () => {
+    window.focus()
+    if (scheduleId) openSchedule(scheduleId)
+  }
+  return { ok: true, via: 'native' }
+}
+
+function checkReminders(now: Date) {
+  const db = getDB()
+  if (!db.settings.notifications) return
+  const fired = new Set(db.firedReminders)
+  const newly: string[] = []
+
+  for (const s of liveSchedules(db)) {
+    const target = targetOf(s)
+    if (target <= now) continue
+    // 가장 큰 offset(가장 이른 알림)부터 본다
+    const due = [...s.reminders]
+      .sort((a, b) => b - a)
+      .filter((m) => +target - m * 60_000 <= +now)
+      .map((m) => ({ m, key: `${s.id}:${s.start}:${s.end ?? ''}:${m}` }))
+      .filter((r) => !fired.has(r.key))
+    if (!due.length) continue
+    // 여러 개가 밀려 있으면 가장 임박한 것 하나만 보낸다
+    const latest = due[due.length - 1]
+    const when = latest.m === 0 ? '지금' : reminderLabel(latest.m).replace(' 전', ' 후')
+    sendNotification(displayTitle(db, s), `${when} · ${relativeLabel(s, now)}`, s.id)
+    newly.push(...due.map((r) => r.key))
+  }
+  markFired(newly)
+}
+
+export function startEngine() {
+  if (!desktop && 'Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission()
+  }
+  const tick = () => {
+    const now = new Date()
+    checkReminders(now)
+    const { title, tooltip } = trayText(now)
+    desktop?.setTray(title, tooltip)
+    document.title = title === 'nxt.' ? 'nxt.' : `${title} — nxt.`
+  }
+  tick()
+  const timer = window.setInterval(tick, TICK)
+  window.addEventListener('storage', tick)
+  return { tick, stop: () => window.clearInterval(timer) }
+}

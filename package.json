@@ -1,0 +1,52 @@
+{
+  "name": "nxt",
+  "productName": "nxt",
+  "version": "0.1.0",
+  "description": "Never miss what's next. 취업 전형 · 일정 관리",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "concurrently -k -n web,app \"vite\" \"wait-on tcp:5173 && cross-env NXT_DEV=1 electron .\"",
+    "web": "vite",
+    "build": "tsc -b && vite build",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder",
+    "typecheck": "tsc -b"
+  },
+  "build": {
+    "appId": "app.nxt.desktop",
+    "productName": "nxt",
+    "files": [
+      "dist/**",
+      "electron/**"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": "dmg"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "directories": {
+      "output": "release"
+    }
+  },
+  "dependencies": {
+    "date-fns": "^4.4.0",
+    "lucide-react": "^1.61.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "concurrently": "^10.0.6",
+    "cross-env": "^10.1.0",
+    "electron": "^45.0.0",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.0.2",
+    "vite": "^5.4.21",
+    "wait-on": "^9.5.1"
+  }
+}
